@@ -1,119 +1,115 @@
-# 🚀 Pionex to Python
+# Pionex to Python
 
-Easily interact with the [Pionex API](https://pionex-doc.gitbook.io/apidocs) for both REST and WebSocket connections.
+Python connector for the [Pionex API](https://www.pionex.com/docs/api-docs)
+— REST, WebSocket, **bots, dual investment** and high-level portfolio helpers
+in one package. Tracks the official OpenAPI spec
+([pionex-official/pionex-open-api](https://github.com/pionex-official/pionex-open-api)).
 
-## 📦 Installation
+## Installation
+
 ```sh
 pip install pionex_py
 ```
 
-## 📝 Description
-Pionex to Python is a connector library for Pionex's REST and WebSocket API.
-- Mirrors the official [Pionex API documentation](https://pionex-doc.gitbook.io/apidocs) for intuitive implementation.
-- Supports both public and private API endpoints.
-- Clean, modular, and easy-to-extend codebase.
+## What's included
 
-Check out the [GitHub project](https://github.com/alejandrorodm/pionex_py) for more details.
+| Module        | Coverage                                                    | Auth |
+|---------------|-------------------------------------------------------------|------|
+| `Common`      | Symbol metadata (`/api/v1/common/symbols`)                  | no   |
+| `Markets`     | Trades, depth, tickers, book tickers, klines (+ paging)     | no   |
+| `Account`     | Balances + per-coin / portfolio helpers                     | yes  |
+| `Orders`      | Spot orders: new, mass, cancel, lookup, fills, market/limit helpers, `wait_for_order` | yes |
+| `Trade`       | High-level façade: portfolio value/weights, **daily rebalancer** with dry-run | yes |
+| `Bot`         | **Spot Grid, Futures Grid, Smart Copy, custom signal listener** | yes |
+| `EarnDual`    | **Dual Investment** — products, prices, invest/revoke/collect | mixed |
+| `PublicStream` / `PrivateStream` | Trade / Depth / Order / Fill / Balance WebSocket | mixed |
 
-## ⚡ Features
-- ✅ **Full REST API support** (public and private endpoints)
-- ✅ **Real-time WebSocket streaming**
-- ✅ **Handles multiple orders with ease**
-- ✅ **Error handling**
-- ✅ **Lightweight and fast**
+Implements every endpoint exposed by the official 1.x OpenAPI spec for the
+Trade, Bot, Earn-Dual and WebSocket APIs (Futures and Partner APIs are
+invite-only and not included).
 
-## 🚀 Quickstart
+## 30-second tour
 
-### 📌 REST API Examples
-
-#### Public Endpoint
 ```python
-from pionex_py.restful.Common import Common
+from pionex_python import Common, Markets, Account, Orders, Trade, Bot, EarnDual
 
-commonClient = Common()
-market_data = commonClient.market_data()
+# Public
+print(Markets().get_price('BTC_USDT'))
+print(Common().list_symbols(market_type='SPOT')[:5])
 
-print(market_data)
+# Authenticated trading
+orders = Orders('KEY', 'SECRET')
+orders.market_buy('BTC_USDT', amount=20)             # spend 20 USDT
+orders.limit_sell('BTC_USDT', price=80000, size=0.0002)
+
+# Portfolio rebalance — what the daily rebalancer is built on
+trade = Trade('KEY', 'SECRET', quote='USDT')
+trade.execute_rebalance({'BTC': 0.5, 'ETH': 0.3, 'USDT': 0.2}, dry_run=True)
+
+# Spot-grid bot
+bot = Bot('KEY', 'SECRET')
+print(bot.get_spot_grid_ai_strategy('BTC', 'USDT'))   # AI suggestion
 ```
 
-#### Private Endpoint
+For a full walkthrough of every module — including bot creation, custom
+signal pushing, dual-investment subscriptions and a daily rebalancer
+skeleton — see **[EXAMPLES.md](./EXAMPLES.md)**.
+
+## Daily portfolio rebalancer
+
 ```python
-from pionex_py.restful.Orders import Orders
+from pionex_python import Trade
 
-key, secret = 'X...X', 'X...X'
+trade = Trade(api_key, api_secret, quote='USDT')
 
-ordersClient = Orders(key, secret)
+# 1. From your TA + sentiment pipeline
+target = {'BTC': 0.50, 'ETH': 0.30, 'USDT': 0.20}
 
-order = {
-    'symbol': 'BTC_USDT',
-    'side': 'BUY',
-    'type': 'MARKET',
-    'amount': '16',
-}
+# 2. Compute the diff between current and target weights
+plan = trade.compute_rebalance_orders(target, threshold=0.01)
 
-response = ordersClient.new_order(order=order)
-print(response)
+# 3. Always preview first
+print(trade.execute_rebalance(plan, dry_run=True))
+
+# 4. When ready
+# trade.execute_rebalance(plan, dry_run=False)
 ```
 
-<details>
-  <summary>📌 Multiple Order Template</summary>
+`execute_rebalance` automatically:
 
-  ```python
-  from pionex_py.restful.Orders import Orders
+- sells overweight positions before buying underweight ones (so quote cash is available)
+- rounds sizes/amounts to each symbol's `basePrecision` / `quotePrecision`
+- skips orders below `minNotional` / `minTradeSize`
+- supports `dry_run=True` so you can iterate safely
 
-  key, secret = 'X...X', 'X...X'
+## API key
 
-  ordersClient = Orders(key, secret)
+1. Create the key at <https://www.pionex.com/en/apiKey>.
+2. For a rebalancer enable **Read** + **Trade** only — never **Withdraw**.
+3. Restrict the key to your server's IP.
+4. Export it:
 
-  orders = [
-    {
-      'side': 'BUY',
-      'type': 'LIMIT',
-      'price': '57200',
-      'size': '0.0002'
-    },
-    {
-      'side': 'SELL',
-      'type': 'LIMIT',
-      'price': '60000',
-      'size': '0.0002'
-    }
-  ]
+   ```sh
+   export PIONEX_KEY=...
+   export PIONEX_SECRET=...
+   ```
 
-  response = ordersClient.new_multiple_order(symbol='BTC_USDT', orders=orders)
-  print(response)
-  ```
-</details>
+## Versioning
 
-### 📡 WebSocket Example
-```python
-from pionex_py.websocket.PublicStream import PublicStream
-from time import sleep
+Tracks the published Pionex Open API spec. The library is in `pionex_python.__version__`.
 
-# For private streams: stream = PrivateStream(key, secret)
-stream = PublicStream()
+## TODO
 
-def onMessage(msg):
-    print(msg)
+- [ ] WebSocket auto-reconnect
+- [ ] Retry/backoff on REST 5xx
+- [ ] CLI for ad-hoc trading
+- [ ] Futures REST coverage (gated by Pionex invite-only access)
 
-stream.subscribe(callback=onMessage, topic='TRADE', symbol='BTC_USDT')
-stream.subscribe(callback=onMessage, topic='TRADE', symbol='ETH_USDT')
+## Contributing
 
-sleep(5)
+PRs welcome — issues and feature requests at
+<https://github.com/alejandrorodm/pionex_py/issues>.
 
-stream.unsubscribe(topic='TRADE', symbol='BTC_USDT')
-stream.unsubscribe(topic='TRADE', symbol='ETH_USDT')
-```
+## License
 
-## 🔧 TODOs & Future Enhancements
-- [ ] Reconnection handling for WebSockets
-- [ ] Improved error handling with retries
-- [ ] More endpoint coverage
-- [ ] CLI for quick trading actions
-
-## 📬 Contributions
-Pull requests are welcome! If you find a bug or want to propose an enhancement, feel free to [open an issue](https://github.com/alejandrorodm/pionex_py/issues).
-
-## 🛠️ License
-This project is licensed under the MIT License - see the LICENSE file for details.
-
+MIT — see `LICENSE`.

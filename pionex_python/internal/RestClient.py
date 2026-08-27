@@ -53,7 +53,19 @@ class RestClient:
             case _:
                 raise REST_Exception('Unsupported HTTP method')
 
-        response = r.json()
+        try:
+            response = r.json()
+        except ValueError:
+            raise REST_Exception({
+                'code': f'HTTP_{r.status_code}',
+                'message': r.text or r.reason or 'Invalid JSON response',
+            })
+
+        if not isinstance(response, dict) or 'result' not in response:
+            raise REST_Exception({
+                'code': f'HTTP_{r.status_code}',
+                'message': f'Unexpected response shape: {response!r}',
+            })
 
         if not response['result']:
             raise REST_Exception(response)

@@ -19,4 +19,9 @@ class REST_Exception(PionexException):
 
 def assert_valid_market_type(type_str):
     if type_str:
-        assert type in ['SPOT','PERP'], "unknown type"
+        assert type_str in ['SPOT', 'PERP'], f"unknown market type: {type_str!r}"
+
+
+def assert_valid_kline_interval(interval):
+    valid = {'1M', '5M', '15M', '30M', '60M', '4H', '8H', '12H', '1D'}
+    assert interval in valid, f"unknown kline interval: {interval!r} (valid: {sorted(valid)})"
