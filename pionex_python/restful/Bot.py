@@ -245,8 +245,15 @@ class Bot(RestClient):
                             condition: str = None,
                             conditionDirection: str = None,
                             slippage: str = None,
-                            adjustParamsSence: str = None):
-        """POST /api/v1/bot/orders/futuresGrid/adjustParams."""
+                            adjustParamsSence: str = None,
+                            keepInvestment: bool = None,
+                            check: bool = False):
+        """POST /api/v1/bot/orders/futuresGrid/adjustParams.
+
+        `keepInvestment=True` changes only range/rows; without it Pionex
+        recalculates the investment base. `check=True` calls
+        adjustParamsCheck (same body, dry run, changes nothing).
+        """
         if type not in self.VALID_ADJUST_TYPES:
             raise ValueError(f"type must be one of {self.VALID_ADJUST_TYPES}")
         data = {
@@ -267,16 +274,20 @@ class Bot(RestClient):
             'conditionDirection': conditionDirection,
             'slippage': slippage,
             'adjustParamsSence': adjustParamsSence,
+            'keepInvestment': keepInvestment,
         }
         data = {k: v for k, v in data.items() if v is not None}
-        return self._send_request(
-            'POST', '/api/v1/bot/orders/futuresGrid/adjustParams', data=data,
-        )
+        path = '/api/v1/bot/orders/futuresGrid/adjustParams'
+        return self._send_request('POST', path + ('Check' if check else ''), data=data)
 
     def reduce_futures_grid(self, buOrderId: str, openPrice, reduceNum,
                             slippage: str = None, condition: str = None,
-                            conditionDirection: str = None):
-        """POST /api/v1/bot/orders/futuresGrid/reduce — partial close."""
+                            conditionDirection: str = None,
+                            check: bool = False):
+        """POST /api/v1/bot/orders/futuresGrid/reduce — partial close.
+
+        `check=True` calls reduceCheck (dry run, changes nothing).
+        """
         data = {
             'buOrderId': buOrderId,
             'openPrice': str(openPrice),
@@ -286,8 +297,19 @@ class Bot(RestClient):
             'conditionDirection': conditionDirection,
         }
         data = {k: v for k, v in data.items() if v is not None}
+        path = '/api/v1/bot/orders/futuresGrid/reduce'
+        return self._send_request('POST', path + ('Check' if check else ''), data=data)
+
+    def update_futures_grid_trigger(self, buOrderId: str, items: list):
+        """POST /api/v1/bot/orders/futuresGrid/updateTriggerProfitLoss.
+
+        Sets, changes or clears (value '') take-profit / stop-loss of a running
+        bot. This endpoint uses snake_case, unlike the rest of futuresGrid.
+        Items: {type: stop_loss|stop_profit, stop_type: price|..., value: str}.
+        """
+        data = {'bu_order_id': buOrderId, 'list': items}
         return self._send_request(
-            'POST', '/api/v1/bot/orders/futuresGrid/reduce', data=data,
+            'POST', '/api/v1/bot/orders/futuresGrid/updateTriggerProfitLoss', data=data,
         )
 
     def cancel_futures_grid(self, buOrderId: str = None, closeNote: str = None,

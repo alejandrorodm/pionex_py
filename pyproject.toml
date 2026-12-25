@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "pionex_py"
-version = "1.2.0"
+version = "1.3.0"
 description = "Connector library for Pionex REST and WS API with enhanced error handling and performance."
 authors = ["Alejandro Rodríguez Moreno <alejandrorodm@proton.me>"]
 license = "MIT"
