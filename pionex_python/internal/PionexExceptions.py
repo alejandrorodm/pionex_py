@@ -12,6 +12,8 @@ class REST_Exception(PionexException):
     def __init__(self, response):
         self.code = response['code']
         self.message = response['message']
+        # Failed dry-run checks still carry partial estimates in `data`.
+        self.response = response
 
     def __str__(self):
         return f"{self.code} \n[!] {self.message}"
